@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedQuiz – 100 Fragen</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a; --surface: #111827; --card: #161f35; --border: #1e2d4a;
+    --accent: #00d4aa; --accent2: #4f8ef7; --danger: #ff5252; --text: #e8edf5;
+    --muted: #6b7a99; --gold: #f0b429;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh; display: flex; align-items: flex-start;
+    justify-content: center; padding: 24px 16px 60px;
+    background-image: radial-gradient(ellipse at 20% 0%, rgba(79,142,247,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(0,212,170,0.06) 0%, transparent 60%);
+  }
+  .container { width:100%; max-width:720px; }
+  .screen { display:none; }
+  .screen.active { display:block; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+  /* HEADER */
+  .header { text-align:center; margin-bottom:36px; padding-top:16px; }
+  .logo-tag { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:4px; color:var(--accent); text-transform:uppercase; margin-bottom:10px; display:block; }
+  h1 { font-family:'Playfair Display',serif; font-size:clamp(40px,8vw,60px); font-weight:900; line-height:1; background:linear-gradient(135deg,var(--text) 0%,var(--accent2) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .subtitle { color:var(--muted); font-size:14px; margin-top:8px; font-weight:300; letter-spacing:1px; }
+
+  .section-label { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:10px; }
+
+  /* FILTER */
+  .filter-row { display:flex; gap:8px; margin-bottom:24px; flex-wrap:wrap; }
+  .filter-btn {
+    padding:7px 16px; border-radius:20px; border:1.5px solid var(--border);
+    background:var(--surface); color:var(--muted); cursor:pointer;
+    font-family:'IBM Plex Mono',monospace; font-size:12px; transition:all 0.2s;
+  }
+  .f-all    { border-color:var(--accent2); color:var(--accent2); background:rgba(79,142,247,0.1); }
+  .f-easy   { border-color:var(--accent); color:var(--accent); background:rgba(0,212,170,0.1); }
+  .f-medium { border-color:var(--gold); color:var(--gold); background:rgba(240,180,41,0.1); }
+  .f-hard   { border-color:var(--danger); color:var(--danger); background:rgba(255,82,82,0.1); }
+
+  /* COUNT */
+  .count-row { display:flex; gap:8px; margin-bottom:28px; }
+  .count-btn {
+    flex:1; padding:10px; border-radius:10px; border:1.5px solid var(--border);
+    background:var(--surface); color:var(--muted); cursor:pointer;
+    font-family:'IBM Plex Mono',monospace; font-size:14px; transition:all 0.2s;
+  }
+  .count-btn.active { border-color:var(--accent2); color:var(--accent2); background:rgba(79,142,247,0.1); }
+
+  /* BUTTONS */
+  .btn { display:block; width:100%; padding:15px 32px; border-radius:12px; border:none; cursor:pointer; font-family:'IBM Plex Sans',sans-serif; font-size:15px; font-weight:500; transition:all 0.2s; }
+  .btn-primary { background:linear-gradient(135deg,var(--accent2),var(--accent)); color:#0a0e1a; }
+  .btn-primary:hover { opacity:0.9; transform:translateY(-1px); box-shadow:0 8px 24px rgba(0,212,170,0.2); }
+  .btn-primary:disabled { opacity:0.3; cursor:not-allowed; transform:none; box-shadow:none; }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--muted); margin-top:10px; }
+  .btn-outline:hover { border-color:var(--text); color:var(--text); }
+
+  /* QUIZ META */
+  .quiz-meta { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; gap:12px; }
+  .progress-bar { flex:1; height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); border-radius:2px; transition:width 0.5s ease; }
+  .meta-text { font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .score-badge { font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--accent); background:rgba(0,212,170,0.1); padding:4px 12px; border-radius:20px; white-space:nowrap; }
+
+  /* QUESTION */
+  .question-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:30px; margin-bottom:14px; }
+  .q-top { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .q-diff-badge { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; padding:3px 10px; border-radius:20px; }
+  .diff-einfach { color:var(--accent); background:rgba(0,212,170,0.12); }
+  .diff-mittel   { color:var(--gold); background:rgba(240,180,41,0.12); }
+  .diff-schwer   { color:var(--danger); background:rgba(255,82,82,0.12); }
+  .q-num { font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); }
+  .q-text { font-family:'Playfair Display',serif; font-size:clamp(16px,2.8vw,20px); line-height:1.55; font-weight:700; }
+
+  /* OPTIONS */
+  .options { display:flex; flex-direction:column; gap:9px; margin-bottom:14px; }
+  .option { background:var(--surface); border:1.5px solid var(--border); border-radius:12px; padding:14px 18px; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:14px; font-size:14px; line-height:1.4; }
+  .option:hover:not(.disabled) { border-color:var(--accent2); transform:translateX(4px); }
+  .option-letter { font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600; width:28px; height:28px; border-radius:7px; background:var(--border); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s; }
+  .option.correct { border-color:var(--accent); background:rgba(0,212,170,0.08); }
+  .option.correct .option-letter { background:var(--accent); color:#0a0e1a; }
+  .option.wrong { border-color:var(--danger); background:rgba(255,82,82,0.08); }
+  .option.wrong .option-letter { background:var(--danger); color:#fff; }
+  .option.disabled { cursor:not-allowed; }
+
+  /* EXPLANATION */
+  .explanation { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent2); border-radius:12px; padding:18px 22px; margin-bottom:14px; display:none; animation:fadeIn 0.3s ease; }
+  .explanation.show { display:block; }
+  .exp-label { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:2px; color:var(--accent2); text-transform:uppercase; margin-bottom:8px; }
+  .exp-text { font-size:14px; line-height:1.7; }
+
+  /* RESULT */
+  .result-hero { text-align:center; padding:36px 0 24px; }
+  .score-circle { width:136px; height:136px; border-radius:50%; border:3px solid var(--accent); display:flex; flex-direction:column; align-items:center; justify-content:center; margin:0 auto 18px; background:radial-gradient(circle,rgba(0,212,170,0.1),transparent); }
+  .score-number { font-family:'Playfair Display',serif; font-size:44px; font-weight:900; line-height:1; }
+  .score-label { font-size:12px; color:var(--muted); }
+  .result-title { font-family:'Playfair Display',serif; font-size:26px; font-weight:700; margin-bottom:6px; }
+  .result-sub { color:var(--muted); font-size:14px; margin-bottom:32px; }
+  .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:24px; }
+  .stat-box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; text-align:center; }
+  .stat-val { font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; }
+  .stat-name { font-size:12px; color:var(--muted); margin-top:4px; }
+  .s-correct .stat-val { color:var(--accent); }
+  .s-wrong .stat-val { color:var(--danger); }
+  .s-pct .stat-val { color:var(--gold); }
+
+  /* HIGHSCORE */
+  .hs-list { background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:24px; }
+  .hs-header { padding:13px 20px; border-bottom:1px solid var(--border); font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; }
+  .hs-row { display:flex; align-items:center; padding:12px 20px; border-bottom:1px solid var(--border); gap:14px; }
+  .hs-row:last-child { border-bottom:none; }
+  .hs-rank { font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted); width:20px; flex-shrink:0; }
+  .hs-rank.gold { color:var(--gold); font-weight:700; }
+  .hs-info { flex:1; }
+  .hs-main { font-size:14px; }
+  .hs-meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .hs-pts { text-align:right; }
+  .hs-pts-val { font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--accent); }
+  .hs-pts-pct { font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--gold); }
+  .hs-empty { padding:32px; text-align:center; color:var(--muted); font-size:14px; }
+
+  @media(max-width:480px) {
+    .stats-row { grid-template-columns:1fr 1fr; }
+    .question-card { padding:20px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- START -->
+<div class="screen active" id="screen-start">
+  <div class="header">
+    <span class="logo-tag">▸ MedQuiz · 100 Fragen</span>
+    <h1>MedQuiz</h1>
+    <p class="subtitle">Innere Medizin · Notfallmedizin · Onkologie</p>
+  </div>
+
+  <p class="section-label">Schwierigkeitsgrad</p>
+  <div class="filter-row" id="diff-filter">
+    <button class="filter-btn f-all"    data-diff="alle">Alle (100)</button>
+    <button class="filter-btn"          data-diff="einfach">🟢 Einfach</button>
+    <button class="filter-btn"          data-diff="mittel">🟡 Mittel</button>
+    <button class="filter-btn"          data-diff="schwer">🔴 Schwer</button>
+  </div>
+
+  <p class="section-label">Anzahl Fragen</p>
+  <div class="count-row">
+    <button class="count-btn active" data-count="10">10</button>
+    <button class="count-btn"        data-count="20">20</button>
+    <button class="count-btn"        data-count="50">50</button>
+    <button class="count-btn"        data-count="999">Alle</button>
+  </div>
+
+  <button class="btn btn-primary" id="btn-start">Quiz starten →</button>
+  <button class="btn btn-outline" id="btn-show-hs">🏆 Highscore anzeigen</button>
+</div>
+
+<!-- HIGHSCORE -->
+<div class="screen" id="screen-hs">
+  <div class="header">
+    <span class="logo-tag">▸ Bestenliste</span>
+    <h1 style="font-size:40px">Highscore</h1>
+  </div>
+  <div class="hs-list" id="hs-list"></div>
+  <button class="btn btn-outline" id="btn-back-hs">← Zurück</button>
+</div>
+
+<!-- QUIZ -->
+<div class="screen" id="screen-quiz">
+  <div class="quiz-meta">
+    <span class="meta-text" id="q-counter">1 / 10</span>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <span class="score-badge" id="score-display">0 Pkt</span>
+  </div>
+  <div class="question-card">
+    <div class="q-top">
+      <span class="q-diff-badge" id="q-diff-badge"></span>
+      <span class="q-num" id="q-num"></span>
+    </div>
+    <div class="q-text" id="q-text"></div>
+  </div>
+  <div class="options" id="options-container"></div>
+  <div class="explanation" id="explanation">
+    <div class="exp-label">Erklärung</div>
+    <div class="exp-text" id="exp-text"></div>
+  </div>
+  <button class="btn btn-primary" id="btn-next" style="display:none">Weiter →</button>
+</div>
+
+<!-- RESULT -->
+<div class="screen" id="screen-result">
+  <div class="result-hero">
+    <div class="score-circle">
+      <div class="score-number" id="res-score"></div>
+      <div class="score-label">Punkte</div>
+    </div>
+    <div class="result-title" id="res-title"></div>
+    <div class="result-sub"   id="res-sub"></div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-box s-correct"><div class="stat-val" id="res-correct"></div><div class="stat-name">Richtig ✓</div></div>
+    <div class="stat-box s-wrong">  <div class="stat-val" id="res-wrong"></div>  <div class="stat-name">Falsch ✗</div></div>
+    <div class="stat-box s-pct">    <div class="stat-val" id="res-pct"></div>    <div class="stat-name">Trefferquote</div></div>
+  </div>
+  <button class="btn btn-primary" id="btn-restart">Neues Quiz →</button>
+  <button class="btn btn-outline" id="btn-hs-result">🏆 Highscore ansehen</button>
+</div>
+
+</div>
+
+<script>
+const Q = [
+  {id:1,d:"einfach",q:"Was ist das typischste EKG-Zeichen bei einem akuten transmuralen Myokardinfarkt?",o:["ST-Senkung","Verlängerte PQ-Zeit","ST-Hebung","U-Welle"],a:2,e:"Bei einem STEMI kommt es zu ST-Hebungen im EKG, da die gesamte Herzwand von der Ischämie betroffen ist."},
+  {id:2,d:"einfach",q:"Welches Enzym ist bei einer akuten Pankreatitis im Blut typischerweise stark erhöht?",o:["Troponin","Lipase","Kreatinin","ALAT"],a:1,e:"Die Lipase ist ein pankreasspezifisches Enzym und dient als Hauptparameter bei einer Entzündung der Bauchspeicheldrüse."},
+  {id:3,d:"einfach",q:"Welcher Laborwert ist der spezifische Langzeitparameter für Diabetes mellitus?",o:["Nüchternblutzucker","CRP","TSH","HbA1c"],a:3,e:"Der HbA1c-Wert spiegelt den durchschnittlichen Blutzuckerspiegel der letzten 8 bis 12 Wochen wider."},
+  {id:4,d:"einfach",q:"Welches Vitamin fehlt primär bei einer perniziösen Anämie?",o:["Vitamin C","Vitamin B12","Vitamin D","Folsäure"],a:1,e:"Ein Mangel an Intrinsic Factor führt zu einer gestörten Aufnahme von Vitamin B12 im terminalen Ileum."},
+  {id:5,d:"einfach",q:"Was ist der häufigste Erreger einer unkomplizierten Zystitis?",o:["Staphylococcus aureus","Escherichia coli","Candida albicans","Pseudomonas aeruginosa"],a:1,e:"E. coli aus der eigenen Darmflora ist in über 80% der Fälle der Auslöser."},
+  {id:6,d:"mittel",q:"Welcher Laborwert wird primär zum Ausschluss einer tiefen Beinvenenthrombose (TVT) genutzt?",o:["Fibrinogen","Quick-Wert","D-Dimere","Thrombozyten"],a:2,e:"D-Dimere sind Spaltprodukte des Fibrins. Ein negativer Wert schließt eine Thrombose mit hoher Wahrscheinlichkeit aus."},
+  {id:7,d:"mittel",q:"Welches ist das Medikament der ersten Wahl bei einer schweren Anaphylaxie?",o:["Antihistaminika i.v.","Glukokortikoide i.v.","Adrenalin i.m.","Salbutamol inhalativ"],a:2,e:"Adrenalin intramuskulär ist lebensrettend, da es sofort den Blutdruck stabilisiert und die Atemwege erweitert."},
+  {id:8,d:"mittel",q:"Welches Chromosom ist klassisch für die Chronische Myeloische Leukämie (CML)?",o:["Philadelphia-Chromosom","X-Chromosom","Trisomie 21","Y-Chromosom"],a:0,e:"Das Philadelphia-Chromosom (Translokation t(9;22)) führt zum BCR-ABL-Fusionsgen, dem Treiber der CML."},
+  {id:9,d:"mittel",q:"Welcher Score wird zur klinischen Einteilung der Leberzirrhose verwendet?",o:["GCS","Child-Pugh","Wells-Score","qSOFA"],a:1,e:"Der Child-Pugh-Score bewertet die Lebersyntheseleistung anhand von Bilirubin, Quick, Albumin, Aszites und Enzephalopathie."},
+  {id:10,d:"mittel",q:"Welches Antidot wird bei einer Opiat-Überdosierung eingesetzt?",o:["Flumazenil","Acetylcystein","Atropin","Naloxon"],a:3,e:"Naloxon ist ein kompetitiver Opioid-Rezeptor-Antagonist und hebt die Atemdepression sofort auf."},
+  {id:11,d:"mittel",q:"Was ist ein typisches EKG-Zeichen bei einer schweren Hyperkaliämie?",o:["Hohe, spitze T-Wellen","Verkürzte QT-Zeit","P-Mitrale","Osborn-Welle"],a:0,e:"Hyperkaliämie führt typischerweise zu hohen, zeltförmigen T-Wellen und im Verlauf zu einer QRS-Verbreiterung."},
+  {id:12,d:"mittel",q:"Welches endoskopische Bild ist typisch für Morbus Crohn?",o:["Kontinuierlicher Befall ab Rektum","Fleckförmige Rötungen","Pflastersteinrelief mit 'skip lesions'","Glatte Atrophie"],a:2,e:"Morbus Crohn zeigt oft ein diskontinuierliches Befallsmuster ('skip lesions') durch alle Wandschichten."},
+  {id:13,d:"mittel",q:"Was ist die unmittelbare lebensrettende Maßnahme bei einem Spannungspneumothorax?",o:["Sauerstoffgabe","Entlastungspunktion","Intubation","Volumengabe"],a:1,e:"Die Nadeldekompression (z.B. Monaldi) wandelt den lebensbedrohlichen Spannungs- in einen offenen Pneumothorax um."},
+  {id:14,d:"mittel",q:"Welche Zellen sind pathognomonisch für das Hodgkin-Lymphom?",o:["Auer-Stäbchen","Reed-Sternberg-Zellen","Haarzellen","Plasmazellen"],a:1,e:"Die mehrkernigen Reed-Sternberg-Riesenzellen sind histologisch beweisend für das Hodgkin-Lymphom."},
+  {id:15,d:"mittel",q:"Welcher Parameter gehört NICHT zum qSOFA-Score?",o:["Atemfrequenz ≥ 22/min","Systolischer Blutdruck ≤ 100 mmHg","Laktat > 2 mmol/l","Veränderter Mentalstatus"],a:2,e:"Laktat ist Teil der Sepsis-Definition, aber der schnelle klinische qSOFA-Score besteht nur aus Blutdruck, Atmung und Bewusstsein."},
+  {id:16,d:"schwer",q:"Welcher Marker ist diagnostisch wegweisend bei einem Multiplen Myelom im Urin?",o:["Mikroalbumin","Bence-Jones-Proteine","Hämosiderin","Zylinder"],a:1,e:"Bence-Jones-Proteine sind freie monoklonale Leichtketten, die bei Myelom-Patienten oft renal ausgeschieden werden."},
+  {id:17,d:"schwer",q:"Welche genetische Mutation ist bei Polycythaemia vera in fast allen Fällen nachweisbar?",o:["BRAF V600E","JAK2 V617F","FLT3","KRAS"],a:1,e:"Über 95% der Patienten mit Polycythaemia vera haben eine aktivierende Mutation in der JAK2-Kinase."},
+  {id:18,d:"schwer",q:"Welches Medikament wird beim Tumorlysesyndrom zur Senkung der Harnsäure primär eingesetzt?",o:["Allopurinol oder Rasburicase","Methotrexat","Colchicin","Furosemid"],a:0,e:"Rasburicase baut vorhandene Harnsäure ab, Allopurinol hemmt die Neubildung – beides verhindert ein akutes Nierenversagen."},
+  {id:19,d:"schwer",q:"Ein Patient hat Anti-HBs positiv, Anti-HBc IgG positiv und HBsAg negativ. Was bedeutet das?",o:["Akute Hepatitis B","Chronische Hepatitis B","Ausgeheilte Hepatitis B","Zustand nach Impfung"],a:2,e:"Positive Anti-HBc-Antikörper beweisen einen Kontakt mit dem Wildvirus, Anti-HBs zeigt Immunität (ausgeheilt)."},
+  {id:20,d:"schwer",q:"Welcher Antikörper ist hochspezifisch für eine Primär Biliäre Cholangitis (PBC)?",o:["ANA","AMA (Anti-Mitochondriale AK)","ANCA","Anti-SMA"],a:1,e:"AMA, insbesondere der Subtyp M2, lassen sich bei über 90% der PBC-Patienten nachweisen."},
+  {id:21,d:"schwer",q:"Welches Phänomen beschreibt den Abfall der Thrombozyten nach Heparingabe (HIT Typ II)?",o:["Verbrauchskoagulopathie","Antikörperbildung gegen Heparin-PF4-Komplex","Knochenmarksdepression","Splenomegalie"],a:1,e:"Bei HIT II bilden sich IgG-Antikörper gegen den Komplex aus Plättchenfaktor 4 und Heparin, was zu Thrombosen führt."},
+  {id:22,d:"schwer",q:"Was ist die klassische Trias beim Boerhaave-Syndrom?",o:["Mackler-Trias","Charcot-Trias","Beck-Trias","Virchow-Trias"],a:0,e:"Die Mackler-Trias besteht aus explosionsartigem Erbrechen, retrosternalem Vernichtungsschmerz und Hautemphysem."},
+  {id:23,d:"schwer",q:"Welcher Laborparameter wird beim hepatozellulären Karzinom (HCC) als Tumormarker bestimmt?",o:["CEA","CA 19-9","AFP","PSA"],a:2,e:"Alpha-1-Fetoprotein (AFP) ist der wichtigste Tumormarker zur Diagnostik und Verlaufskontrolle des HCC."},
+  {id:24,d:"schwer",q:"Welches Medikament hemmt den P2Y12-Rezeptor auf Thrombozyten?",o:["Aspirin","Clopidogrel","Heparin","Apixaban"],a:1,e:"Clopidogrel, Prasugrel und Ticagrelor hemmen die ADP-vermittelte Thrombozytenaggregation am P2Y12-Rezeptor."},
+  {id:25,d:"schwer",q:"Was charakterisiert die 'Gumprecht-Kernschatten' im Blutausstrich?",o:["Zerstörte Myeloblasten bei AML","Zerplatzte Lymphozyten bei CLL","Atypische Erythrozyten","Riesenthrombozyten"],a:1,e:"Bei der Chronischen Lymphatischen Leukämie (CLL) sind die Lymphozyten vulnerabel und zerplatzen beim Ausstreichen (Kernschatten)."},
+  {id:26,d:"einfach",q:"Was ist das klassische Leitsymptom einer akuten Lungenembolie?",o:["Thoraxschmerz","Plötzliche Atemnot","Husten","Fieber"],a:1,e:"Eine plötzliche, unerklärliche Dyspnoe ist das häufigste und wichtigste Symptom der akuten Lungenembolie."},
+  {id:27,d:"einfach",q:"Welches Organ ist bei einer Hepatitis primär entzündet?",o:["Niere","Pankreas","Leber","Galle"],a:2,e:"Hepatitis bedeutet wörtlich Leberentzündung (Hepar = Leber, -itis = Entzündung)."},
+  {id:28,d:"einfach",q:"Wie lautet der medizinische Fachbegriff für Erbrechen?",o:["Nausea","Emesis","Singultus","Pyrosis"],a:1,e:"Emesis ist das Erbrechen, Nausea die Übelkeit, Singultus der Schluckauf und Pyrosis das Sodbrennen."},
+  {id:29,d:"einfach",q:"Was wird mit einem Pulsoxymeter am Finger primär gemessen?",o:["Blutdruck","Sauerstoffsättigung","Pulsdruck","CO2-Gehalt"],a:1,e:"Das Pulsoxymeter misst die periphere kapillare Sauerstoffsättigung (SpO2) im Blut sowie die Pulsfrequenz."},
+  {id:30,d:"einfach",q:"Welches Hormon ist für die Senkung des Blutzuckerspiegels verantwortlich?",o:["Glukagon","Cortisol","Adrenalin","Insulin"],a:3,e:"Insulin schleust Glukose aus dem Blut in die Zellen und senkt so den Blutzuckerspiegel. Glukagon ist der Gegenspieler."},
+  {id:31,d:"mittel",q:"Welches EKG-Bild ist das Hauptkriterium für Vorhofflimmern?",o:["Delta-Welle","Fehlende P-Welle","ST-Senkung","Spitze T-Welle"],a:1,e:"Beim Vorhofflimmern fehlt die P-Welle und es zeigt sich eine absolute Arrhythmie der QRS-Komplexe."},
+  {id:32,d:"mittel",q:"Was ist die häufigste Form des akuten Nierenversagens?",o:["Postrenal","Prärenal","Intrarenal","Vaskulär"],a:1,e:"Etwa 60% der akuten Nierenversagen sind prärenal bedingt, meist durch Volumenmangel."},
+  {id:33,d:"mittel",q:"Welcher Tumor ist der häufigste bösartige primäre Lebertumor?",o:["Kolonkarzinom","Hepatozelluläres Karzinom","Cholangiokarzinom","Hämangiom"],a:1,e:"Das hepatozelluläre Karzinom (HCC) ist der häufigste primäre maligne Lebertumor, oft auf dem Boden einer Zirrhose."},
+  {id:34,d:"mittel",q:"Welches Bakterium ist eng mit der Entstehung von Magenulzera verknüpft?",o:["Escherichia coli","Helicobacter pylori","Clostridium difficile","Salmonella enteritidis"],a:1,e:"Helicobacter pylori besiedelt die Magenschleimhaut und ist die Hauptursache für Gastritis und Ulcus ventriculi/duodeni."},
+  {id:35,d:"mittel",q:"Was ist das Leitsymptom der pAVK im Stadium II?",o:["Ruheschmerz","Claudicatio intermittens","Nachtschweiß","Ödeme"],a:1,e:"Die Claudicatio intermittens (Schaufensterkrankheit) zwingt Patienten aufgrund von Ischämieschmerzen zum Stehenbleiben."},
+  {id:36,d:"mittel",q:"Welche Anämie präsentiert sich typischerweise mikrozytär und hypochrom?",o:["Folsäuremangel","Vitamin-B12-Mangel","Eisenmangelanämie","Aplastische Anämie"],a:2,e:"Beim Eisenmangel fehlt Hämoglobin-Baustein, wodurch Erythrozyten zu klein (mikrozytär) und zu blass (hypochrom) werden."},
+  {id:37,d:"mittel",q:"Welcher Wirkstoff gehört zur Gruppe der Protonenpumpeninhibitoren (PPI)?",o:["Ibuprofen","Metoprolol","Pantoprazol","Simvastatin"],a:2,e:"Pantoprazol blockiert die Protonenpumpe im Magen und hemmt so effektiv die Magensäureproduktion."},
+  {id:38,d:"mittel",q:"Was kennzeichnet die Hämodynamik beim kardiogenen Schock?",o:["Hohes HZV, niedriger ZVD","Niedriges HZV, hoher ZVD","Niedriges HZV, niedriger ZVD","Hohes HZV, hoher ZVD"],a:1,e:"Die Pumpleistung versagt (niedriges HZV), wodurch sich Blut vor dem Herzen staut (hoher ZVD)."},
+  {id:39,d:"mittel",q:"Welches Virus ist der Erreger der infektiösen Mononukleose (Pfeiffer-Drüsenfieber)?",o:["Cytomegalievirus","Epstein-Barr-Virus","Rhinovirus","Norovirus"],a:1,e:"Das Epstein-Barr-Virus (EBV) aus der Familie der Herpesviren verursacht die infektiöse Mononukleose."},
+  {id:40,d:"mittel",q:"Welcher Laborwert ist bei einem ausgedehnten Muskelschaden (Rhabdomyolyse) extrem erhöht?",o:["Troponin","Lipase","Kreatinkinase","Amylase"],a:2,e:"Die Kreatinkinase (CK) befindet sich in Muskelzellen und wird beim Zelluntergang massenhaft ins Blut freigesetzt."},
+  {id:41,d:"schwer",q:"Was ist das klassische Chemotherapie-Schema zur Induktion bei akuter myeloischer Leukämie (AML)?",o:["CHOP","R-Benda","7+3 Schema","FOLFIRINOX"],a:2,e:"Das 7+3 Schema (7 Tage Cytarabin, 3 Tage Anthrazyklin) ist seit Jahrzehnten der Standard in der AML-Induktion."},
+  {id:42,d:"schwer",q:"Welche Antikörper gelten als Goldstandard in der Serologie der Zöliakie?",o:["Anti-CCP","ANA","Transglutaminase-IgA","ANCA"],a:2,e:"Gewebs-Transglutaminase-IgA-Antikörper (tTG-IgA) weisen die höchste Sensitivität/Spezifität bei Zöliakie auf."},
+  {id:43,d:"schwer",q:"Welcher Horowitz-Quotient kennzeichnet nach Berlin-Definition ein moderates ARDS?",o:["< 300 mmHg","100–200 mmHg","< 100 mmHg","> 300 mmHg"],a:1,e:"Leichtes ARDS: 200–300, moderates: 100–200, schweres ARDS: < 100 mmHg."},
+  {id:44,d:"schwer",q:"Welcher Score wird zur Ersteinschätzung bei oberer gastrointestinaler Blutung genutzt?",o:["CURB-65","Glasgow-Blatchford","CHADS2","MELD"],a:1,e:"Der Glasgow-Blatchford-Score identifiziert Patienten mit GIB, die sofortige Endoskopie oder Transfusion benötigen."},
+  {id:45,d:"schwer",q:"Welche genetische Aberration ist typisch für das Burkitt-Lymphom?",o:["t(9;22)","t(15;17)","t(8;14)","t(11;14)"],a:2,e:"Die Translokation t(8;14) führt zur Überaktivierung des c-myc-Onkogens und extrem raschem Tumorwachstum."},
+  {id:46,d:"schwer",q:"Was ist eine späte, oft chronische Komplikation der tiefen Beinvenenthrombose?",o:["Postthrombotisches Syndrom","Kompartmentsyndrom","Phlegmasia","Aneurysma"],a:0,e:"Durch zerstörte Venenklappen kommt es zur chronisch venösen Insuffizienz: das postthrombotische Syndrom (PTS)."},
+  {id:47,d:"schwer",q:"Welches Medikament ist die Therapie der Wahl bei Hyperthyreose (z.B. Morbus Basedow)?",o:["L-Thyroxin","Thiamazol","Prednisolon","Jodid"],a:1,e:"Thiamazol ist ein Thyreostatikum und blockiert die Schilddrüsenhormonsynthese."},
+  {id:48,d:"schwer",q:"Welches klinische Phänomen zeigt sich in der zweiten Phase einer mesenterialen Ischämie?",o:["Kolikartiger Schmerz","Fauler Frieden","Gürtelförmiger Schmerz","Abwehrspannung"],a:1,e:"Nach dem Initialschmerz kommt es zur trügerischen Schmerzfreiheit (fauler Frieden), bevor die Darmwand nekrotisch wird."},
+  {id:49,d:"schwer",q:"Welches Antidot muss bei einer Paracetamol-Intoxikation zeitnah gegeben werden?",o:["Flumazenil","Atropin","N-Acetylcystein","Naloxon"],a:2,e:"N-Acetylcystein füllt die Glutathion-Speicher der Leber auf, um toxische Paracetamol-Metaboliten abzubauen."},
+  {id:50,d:"schwer",q:"Welche Kriterienkombination definiert das akute Leberversagen (ALF)?",o:["Transaminasen > 1000","Bilirubin > 10","Enzephalopathie + INR > 1.5","Albumin < 2"],a:2,e:"Das ALF ist streng definiert durch rasch einsetzende hepatische Enzephalopathie und schwere Gerinnungsstörung (INR > 1.5)."},
+  {id:51,d:"einfach",q:"Welche Blutgruppe gilt als Universalspender für Erythrozytenkonzentrate?",o:["AB positiv","A negativ","0 negativ","B positiv"],a:2,e:"Blutgruppe 0 negativ hat keine A-, B- oder Rhesus-Antigene und löst beim Empfänger am seltensten Abwehrreaktionen aus."},
+  {id:52,d:"einfach",q:"Was ist die Hauptaufgabe der Erythrozyten im menschlichen Körper?",o:["Immunabwehr","Blutgerinnung","Sauerstofftransport","Hormonproduktion"],a:2,e:"Erythrozyten binden über Hämoglobin Sauerstoff in der Lunge und transportieren ihn zu den Organen."},
+  {id:53,d:"einfach",q:"Welches Organ produziert den Großteil der Gallenflüssigkeit?",o:["Gallenblase","Pankreas","Magen","Leber"],a:3,e:"Die Leber produziert die Galle; die Gallenblase dient als Speicher- und Eindickungsorgan."},
+  {id:54,d:"einfach",q:"Was misst ein Elektrokardiogramm (EKG) primär?",o:["Die mechanische Pumpleistung","Die elektrische Herzaktivität","Die Klappenfunktion","Den Blutdruck in den Herzkammern"],a:1,e:"Das EKG zeichnet die elektrischen Ströme bei der Erregungsausbreitung und -rückbildung im Herzen auf."},
+  {id:55,d:"einfach",q:"Wie hoch ist die normale Ruhe-Atemfrequenz eines gesunden Erwachsenen?",o:["5–10 / min","12–20 / min","25–35 / min","40–50 / min"],a:1,e:"Eine normale Atemfrequenz (Eupnoe) liegt bei Erwachsenen in Ruhe zwischen 12 und 20 Atemzügen pro Minute."},
+  {id:56,d:"mittel",q:"Was ist in den westlichen Ländern die häufigste Ursache für eine akute Pankreatitis?",o:["Virusinfektionen","Gallensteine","Medikamente","Autoimmunerkrankungen"],a:1,e:"Biliäre Ursachen (Gallensteine) und Alkoholabusus machen den Großteil der akuten Pankreatitiden aus."},
+  {id:57,d:"mittel",q:"Welches Vitamin ist das direkte Antidot bei Cumarin-Überdosierung (z.B. Marcumar)?",o:["Vitamin C","Vitamin D","Vitamin K","Vitamin B12"],a:2,e:"Cumarine sind Vitamin-K-Antagonisten. Vitamin K kurbelt die Synthese der blockierten Gerinnungsfaktoren wieder an."},
+  {id:58,d:"mittel",q:"Welches Symptom ist stark verdächtig auf eine obere gastrointestinale Blutung?",o:["Hellrote Blutauflagerungen am Stuhl","Meläna (Teerstuhl)","Bleistiftstühle","Akolische Stühle"],a:1,e:"Blut aus dem oberen GI-Trakt wird durch Magensäure zu Hämatin verdaut – typisch schwarzer, klebriger Teerstuhl."},
+  {id:59,d:"mittel",q:"Welche Zelle ist die primäre Wirtszelle für das HI-Virus?",o:["B-Lymphozyten","CD8+ zytotoxische T-Zellen","CD4+ T-Helferzellen","Eosinophile Granulozyten"],a:2,e:"HIV bindet spezifisch an CD4-Rezeptoren auf T-Helferzellen, was zu deren Zerstörung führt."},
+  {id:60,d:"mittel",q:"Wonach wird bei der FAST-Sonographie im Schockraum primär gesucht?",o:["Tiefe Beinvenenthrombose","Freie Flüssigkeit im Abdomen","Gallensteine","Aortenaneurysma"],a:1,e:"FAST dient dem schnellen Nachweis von lebensbedrohlichen Blutungen im Bauchraum oder Herzbeutel."},
+  {id:61,d:"mittel",q:"Wie wird ein Stopp der Darmpassage medizinisch korrekt bezeichnet?",o:["Volvulus","Invagination","Ileus","Divertikel"],a:2,e:"Ein Ileus kann mechanisch durch ein Hindernis oder paralytisch durch eine Darmlähmung verursacht werden."},
+  {id:62,d:"mittel",q:"Welches ist ein typisches autonomes Warnsymptom einer akuten Hypoglykämie?",o:["Fieber","Kaltschweißigkeit","Polyurie","Bradykardie"],a:1,e:"Bei Unterzuckerung schüttet der Körper Adrenalin aus – autonome Symptome: Schwitzen, Zittern, Tachykardie."},
+  {id:63,d:"mittel",q:"Welche Parameter bilden den Schockindex nach Allgöwer?",o:["Herzfrequenz / systolischer Blutdruck","Systolischer Blutdruck / Herzfrequenz","Atemfrequenz / diastolischer Blutdruck","MAP / Herzfrequenz"],a:0,e:"Allgöwer-Index = Puls / systolischer Blutdruck. Ein Wert > 1 deutet auf manifesten Schock hin."},
+  {id:64,d:"mittel",q:"Was kennzeichnet das Courvoisier-Zeichen?",o:["Schmerzhafte Gallenblase ohne Ikterus","Schmerzlose, prall tastbare Gallenblase mit Ikterus","Milzvergrößerung mit Aszites","Harte, höckrige Leber"],a:1,e:"Das Courvoisier-Zeichen ist hochverdächtig auf malignen Gallenwegsverschluss, meist durch Pankreaskopfkarzinom."},
+  {id:65,d:"mittel",q:"Welcher Marker im Stuhl dient als sensitiver Indikator für entzündliche Darmerkrankungen?",o:["Okultes Blut","Calprotectin","Elastase","Alpha-1-Antitrypsin"],a:1,e:"Calprotectin wird von neutrophilen Granulozyten bei Entzündungen der Darmschleimhaut freigesetzt."},
+  {id:66,d:"schwer",q:"Welche Chromosomentranslokation ist charakteristisch für die Akute Promyelozytenleukämie (APL)?",o:["t(9;22)","t(8;14)","t(15;17)","t(11;14)"],a:2,e:"Die t(15;17) führt zum PML-RARA-Fusionsgen und spricht gut auf ATRA (All-trans-Retinsäure) an."},
+  {id:67,d:"schwer",q:"Worauf deutet ein Serum-Aszites-Albumin-Gradient (SAAG) > 1,1 g/dL hin?",o:["Peritonealkarzinose","Portale Hypertension","Pankreatitis","Tuberkulöse Peritonitis"],a:1,e:"Ein hoher SAAG-Wert weist auf portale Hypertension (meist Leberzirrhose) als Ursache des Aszites hin."},
+  {id:68,d:"schwer",q:"Bei welcher Erkrankung ist das toxische Megakolon eine gefürchtete Komplikation?",o:["Divertikulitis","Colitis ulcerosa","Zöliakie","Appendizitis"],a:1,e:"Bei schwerem Schub einer Colitis ulcerosa kann es zur fulminanten Entzündung mit massiver Kolonerweiterung kommen."},
+  {id:69,d:"schwer",q:"Wofür wird die Ann-Arbor-Klassifikation klinisch angewendet?",o:["Stadieneinteilung von malignen Lymphomen","Prognose bei Leberzirrhose","Schweregrad von Lungenembolien","TNM-Staging von Kolonkarzinomen"],a:0,e:"Die Ann-Arbor-Klassifikation teilt Lymphome nach Anzahl und Lage der befallenen Lymphknotenregionen ein."},
+  {id:70,d:"schwer",q:"Woraus besteht die klassische Cushing-Trias bei erhöhtem intrakraniellem Druck?",o:["Hypotonie, Tachykardie, flache Atmung","Hypertonie, Bradykardie, unregelmäßige Atmung","Fieber, Nackensteifigkeit, Lichtscheu","Aphasie, Hemiparese, Blickdeviation"],a:1,e:"Die Cushing-Trias ist eine lebensbedrohliche Hirnstammreaktion auf massiven intrakraniellen Druckanstieg."},
+  {id:71,d:"schwer",q:"Welcher Gerinnungsfaktor ist bei der Hämophilie A vermindert?",o:["Faktor VII","Faktor IX","Faktor VIII","von-Willebrand-Faktor"],a:2,e:"Die Hämophilie A ist X-chromosomal-rezessiv und betrifft Faktor VIII. Hämophilie B betrifft Faktor IX."},
+  {id:72,d:"schwer",q:"Welcher EKG-Befund weist auf Rechtsherzbelastung bei Lungenembolie hin?",o:["Delta-Welle","SIQIII-Typ","Verlängerte PQ-Zeit","Spitze, schmale T-Wellen"],a:1,e:"Der SIQIII-Typ (tiefes S in I, tiefes Q in III) ist ein Zeichen der akuten Rechtsherzbelastung (Cor pulmonale)."},
+  {id:73,d:"schwer",q:"Welche Antibiotika-Klasse ist erste Wahl bei spontan bakterieller Peritonitis (SBP)?",o:["Aminoglykoside","Cephalosporine der 3. Generation","Makrolide","Glykopeptide"],a:1,e:"Cephalosporine der 3. Generation (z.B. Ceftriaxon) decken typische Erreger ab und sind gut aszitesgängig."},
+  {id:74,d:"schwer",q:"Welche Symptome definieren die B-Symptomatik in der Onkologie?",o:["Fieber >38°C, Gewichtsverlust >10%, Nachtschweiß","Müdigkeit, Anämie, Knochenschmerzen","Husten, Auswurf, Atemnot","Ikterus, Pruritus, dunkler Urin"],a:0,e:"Diese Trias ist ein wichtiger prognostischer Faktor bei Lymphomen und vielen soliden Tumoren."},
+  {id:75,d:"schwer",q:"Welche Medikamentengruppe ist primär bei Ösophagusvarizenblutungen indiziert?",o:["Protonenpumpeninhibitoren i.v.","Terlipressin","Tranexamsäure","Heparin"],a:1,e:"Terlipressin senkt den portalen Druck durch Vasokonstriktion im Splanchnikusgebiet."},
+  {id:76,d:"einfach",q:"Was ist das empfohlene Verhältnis von Herzdruckmassage zu Beatmung bei Erwachsenenreanimation?",o:["15:2","30:2","10:1","5:1"],a:1,e:"Bei der Basisreanimation (BLS) wird im Rhythmus 30 Herzdruckmassagen zu 2 Beatmungen reanimiert."},
+  {id:77,d:"einfach",q:"Wie nennt man den chronischen Rückfluss von Magensäure in die Speiseröhre?",o:["Emesis","Reflux","Ileus","Gastritis"],a:1,e:"Die gastroösophageale Refluxkrankheit (GERD) führt durch aufsteigende Magensäure typischerweise zu Sodbrennen."},
+  {id:78,d:"einfach",q:"Welche Blutzellen sind bei einer Leukämie primär bösartig verändert?",o:["Erythrozyten","Thrombozyten","Leukozyten","Retikulozyten"],a:2,e:"Leukämie bedeutet wörtlich weißes Blut – unkontrollierte Vermehrung unreifer weißer Blutkörperchen."},
+  {id:79,d:"einfach",q:"Welche Lagerung wird beim hypovolämischen Schock zur Autotransfusion angewendet?",o:["Oberkörperhochlage","Stabile Seitenlage","Schocklage","Bauchlage"],a:2,e:"Bei der Schocklage (Beine hoch) fließt venöses Blut aus den Beinen zentralwärts."},
+  {id:80,d:"einfach",q:"Wo manifestiert sich der Schmerz bei typischem Verlauf einer Appendizitis am Ende?",o:["Rechter Oberbauch","Linker Unterbauch","Rechter Unterbauch","Epigastrium"],a:2,e:"Der Schmerz beginnt diffus periumbilikal und wandert dann in den rechten Unterbauch (McBurney-Punkt)."},
+  {id:81,d:"mittel",q:"Wie viel Prozent der Körperoberfläche nimmt ein kompletter Arm nach der Neunerregel ein?",o:["9%","18%","4,5%","1%"],a:0,e:"Nach der Neunerregel (Wallace) rechnet man für Kopf und jeden Arm je 9%, für Rumpf vorn/hinten und jedes Bein je 18%."},
+  {id:82,d:"mittel",q:"Welches Medikament revolutionierte die Therapie der Hepatitis C durch direkte antivirale Wirkung?",o:["Interferon alfa","Ribavirin","Sofosbuvir","Lamivudin"],a:2,e:"Sofosbuvir hemmt die Polymerase des HCV und heilt die Erkrankung in den meisten Fällen."},
+  {id:83,d:"mittel",q:"Für welches Karzinom ist der Tumormarker CEA besonders bedeutsam in der Nachsorge?",o:["Prostatakarzinom","Kolorektales Karzinom","Ovarialkarzinom","Mammakarzinom"],a:1,e:"Das Carcinoembryonale Antigen (CEA) ist der wichtigste Marker zur Verlaufskontrolle beim Darmkrebs."},
+  {id:84,d:"mittel",q:"Welches Medikament ist ein depolarisierendes Muskelrelaxans für die Blitzintubation (RSI)?",o:["Rocuronium","Propofol","Suxamethonium","Midazolam"],a:2,e:"Suxamethonium wirkt extrem schnell und ultrakurz, führt aber initial zu Faszikulationen."},
+  {id:85,d:"mittel",q:"Welches Symptom ist eine direkte Folge der portalen Hypertension bei Leberzirrhose?",o:["Aszites","Ikterus","Spider naevi","Palmarerythem"],a:0,e:"Erhöhter Pfortaderdruck drückt Flüssigkeit in die Bauchhöhle – Entstehung von Aszites."},
+  {id:86,d:"mittel",q:"Welcher Rezeptorstatus wird beim Mammakarzinom für Trastuzumab-Therapie getestet?",o:["Östrogenrezeptor","HER2/neu","Progesteronrezeptor","PD-L1"],a:1,e:"Trastuzumab bindet gezielt an den HER2-Rezeptor, wenn dieser vom Tumor überexprimiert wird."},
+  {id:87,d:"mittel",q:"Welches Antidot wird bei Organophosphat-Vergiftung (z.B. Insektizide) primär verabreicht?",o:["Atropin","Flumazenil","Physostigmin","Glukagon"],a:0,e:"Organophosphate blockieren die Acetylcholinesterase. Atropin antagonisiert die muskarinerge Überstimulation."},
+  {id:88,d:"mittel",q:"Welche Spätkomplikation ist typisch für den langjährigen Verlauf einer Colitis ulcerosa?",o:["Fistelbildung","Konglomerattumor","Kolorektales Karzinom","Malabsorption von B12"],a:2,e:"Durch chronische Entzündung steigt das Risiko für ein kolorektales Karzinom nach Jahren massiv an."},
+  {id:89,d:"mittel",q:"Ab welchem Wert spricht man von schwerer, infektgefährdeter Neutropenie?",o:["< 1500 /µl","< 1000 /µl","< 500 /µl","< 100 /µl"],a:2,e:"Bei unter 500 neutrophilen Granulozyten/µl fehlt dem Körper die akute Abwehr gegen Bakterien und Pilze."},
+  {id:90,d:"mittel",q:"Was ist die Therapie der Wahl bei pulslosen ventrikulären Tachykardie (pVT)?",o:["Amiodaron Bolus","Synchrone Kardioversion","Defibrillation","Adrenalin Bolus"],a:2,e:"Die pVT ist ein Herzstillstand – wie beim Kammerflimmern ist sofortige asynchrone Defibrillation lebensrettend."},
+  {id:91,d:"schwer",q:"pH 7,25 · pCO2 60 mmHg · HCO3 26 mmol/l – was liegt vor?",o:["Metabolische Azidose","Respiratorische Alkalose","Respiratorische Azidose","Metabolische Alkalose"],a:2,e:"pH sauer (Azidose) + pCO2 erhöht (Hyperkapnie) + normales Bikarbonat = akute respiratorische Azidose."},
+  {id:92,d:"schwer",q:"Welches Diuretikum ist erste Wahl zur Aszites-Ausschwemmung bei Leberzirrhose?",o:["Furosemid","Spironolacton","Hydrochlorothiazid","Torasemid"],a:1,e:"Spironolacton blockiert den bei Zirrhose erhöhten Hyperaldosteronismus und spart Kalium."},
+  {id:93,d:"schwer",q:"Welcher Tyrosinkinase-Inhibitor ist Standard-Erstlinie bei CML?",o:["Imatinib","Rituximab","Bevacizumab","Cetuximab"],a:0,e:"Imatinib blockiert gezielt die BCR-ABL-Tyrosinkinase, das Produkt des Philadelphia-Chromosoms bei der CML."},
+  {id:94,d:"schwer",q:"Was ist das am häufigsten verletzte parenchymatöse Organ bei stumpfem Bauchtrauma?",o:["Leber","Milz","Pankreas","Niere"],a:1,e:"Die Milzruptur ist die häufigste intraabdominelle Verletzung beim stumpfen Bauchtrauma."},
+  {id:95,d:"schwer",q:"Welcher Score bewertet die Prognose einer akuten Pankreatitis?",o:["Ranson-Score","MELD-Score","Child-Pugh-Score","Forrest-Klassifikation"],a:0,e:"Der Ranson-Score bewertet klinische und laborchemische Parameter bei Aufnahme und nach 48 Stunden."},
+  {id:96,d:"schwer",q:"Welche Knochenveränderungen sind im Röntgenbild beim Multiplen Myelom pathognomonisch?",o:["Osteophyten","Sklerosierungen","Schrotschussschädel","Bambuswirbelsäule"],a:2,e:"Plasmazellproliferation führt zu scharf ausgestanzten Osteolysen, die im Schädelröntgen wie Einschüsse aussehen."},
+  {id:97,d:"schwer",q:"Welches vasoaktive Medikament ist erste Wahl bei septischem Schock?",o:["Dobutamin","Noradrenalin","Vasopressin","Adrenalin"],a:1,e:"Noradrenalin wirkt stark vasokonstriktorisch und durchbricht die massive Gefäßweitstellung der Sepsis."},
+  {id:98,d:"schwer",q:"Welche Diagnose passt zu fehlender Peristaltik und unvollständiger Sphinkter-Erschlaffung?",o:["Achalasie","Eosinophile Ösophagitis","Ösophaguskarzinom","Zenker-Divertikel"],a:0,e:"Die Achalasie ist eine neurodegenerative Motilitätsstörung mit Dysphagie und Regurgitation."},
+  {id:99,d:"schwer",q:"Welches Chemotherapeutikum ist für streng dosisabhängige Kardiotoxizität bekannt?",o:["Cisplatin","Doxorubicin","Bleomycin","Vincristin"],a:1,e:"Doxorubicin (Anthrazyklin) kann irreversible Herzinsuffizienz verursachen – Kumulativdosis ist streng limitiert."},
+  {id:100,d:"schwer",q:"Was ist das Leitsymptom der lebensbedrohlichen Aortendissektion (Typ A)?",o:["Langsam zunehmender Bauchschmerz","Reißender, in den Rücken ausstrahlender Thoraxschmerz","Plötzliche Atemnot mit Hämoptysen","Bewusstlosigkeit ohne Prodromi"],a:1,e:"Der Intima-Einriss verursacht einen Vernichtungsschmerz, der klassischerweise zwischen die Schulterblätter ausstrahlt."}
+];
+
+// ---- STATE ----
+let S = { diff:'alle', count:10, pool:[], idx:0, score:0, correct:0, wrong:0, answered:false };
+
+// ---- INIT ----
+(function(){
+  const counts = {einfach:0,mittel:0,schwer:0};
+  Q.forEach(q => counts[q.d]++);
+  document.querySelector('[data-diff="einfach"]').textContent = '🟢 Einfach ('+counts.einfach+')';
+  document.querySelector('[data-diff="mittel"]').textContent  = '🟡 Mittel ('+counts.mittel+')';
+  document.querySelector('[data-diff="schwer"]').textContent  = '🔴 Schwer ('+counts.schwer+')';
+
+  document.querySelectorAll('[data-diff]').forEach(btn => {
+    btn.onclick = () => {
+      S.diff = btn.dataset.diff;
+      document.querySelectorAll('[data-diff]').forEach(b => { b.className='filter-btn'; });
+      const cls = {alle:'f-all',einfach:'f-easy',mittel:'f-medium',schwer:'f-hard'};
+      btn.classList.add(cls[S.diff]);
+    };
+  });
+
+  document.querySelectorAll('.count-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.count-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      S.count = parseInt(btn.dataset.count);
+    };
+  });
+
+  document.getElementById('btn-start').onclick    = startQuiz;
+  document.getElementById('btn-show-hs').onclick   = () => { renderHS(); show('screen-hs'); };
+  document.getElementById('btn-back-hs').onclick   = () => show('screen-start');
+  document.getElementById('btn-next').onclick      = nextQ;
+  document.getElementById('btn-restart').onclick   = () => show('screen-start');
+  document.getElementById('btn-hs-result').onclick = () => { renderHS(); show('screen-hs'); };
+})();
+
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0); }
+
+function startQuiz(){
+  let pool = S.diff==='alle' ? [...Q] : Q.filter(q=>q.d===S.diff);
+  pool = shuffle(pool).slice(0, Math.min(S.count, pool.length));
+  S.pool=pool; S.idx=0; S.score=0; S.correct=0; S.wrong=0;
+  show('screen-quiz'); renderQ();
+}
+
+function renderQ(){
+  const q=S.pool[S.idx], tot=S.pool.length;
+  S.answered=false;
+  document.getElementById('q-counter').textContent = (S.idx+1)+' / '+tot;
+  document.getElementById('progress-fill').style.width = (S.idx/tot*100)+'%';
+  document.getElementById('score-display').textContent = S.score+' Pkt';
+  const badge=document.getElementById('q-diff-badge');
+  badge.textContent = q.d.charAt(0).toUpperCase()+q.d.slice(1);
+  badge.className = 'q-diff-badge diff-'+q.d;
+  document.getElementById('q-num').textContent = '#'+q.id;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('explanation').classList.remove('show');
+  document.getElementById('btn-next').style.display='none';
+  const c=document.getElementById('options-container'); c.innerHTML='';
+  ['A','B','C','D'].forEach((L,i)=>{
+    if(i>=q.o.length) return;
+    const el=document.createElement('div'); el.className='option';
+    el.innerHTML=`<div class="option-letter">${L}</div><span>${q.o[i]}</span>`;
+    el.onclick=()=>pick(i,el,q);
+    c.appendChild(el);
+  });
+}
+
+function pick(idx,el,q){
+  if(S.answered) return;
+  S.answered=true;
+  document.querySelectorAll('.option').forEach(o=>o.classList.add('disabled'));
+  if(idx===q.a){ el.classList.add('correct'); S.score+=10; S.correct++; }
+  else { el.classList.add('wrong'); document.querySelectorAll('.option')[q.a].classList.add('correct'); S.wrong++; }
+  document.getElementById('exp-text').textContent=q.e;
+  document.getElementById('explanation').classList.add('show');
+  document.getElementById('score-display').textContent=S.score+' Pkt';
+  const last=S.idx>=S.pool.length-1;
+  document.getElementById('btn-next').textContent=last?'Ergebnis anzeigen →':'Weiter →';
+  document.getElementById('btn-next').style.display='block';
+}
+
+function nextQ(){
+  S.idx++;
+  if(S.idx<S.pool.length) renderQ(); else showResult();
+}
+
+function showResult(){
+  const tot=S.pool.length, pct=Math.round(S.correct/tot*100);
+  document.getElementById('res-score').textContent=S.score;
+  document.getElementById('res-correct').textContent=S.correct;
+  document.getElementById('res-wrong').textContent=S.wrong;
+  document.getElementById('res-pct').textContent=pct+'%';
+  const t=pct>=85?['Ausgezeichnet! 🏆','Bereit fürs Staatsexamen!']:pct>=65?['Gut gemacht! 💪','Auf dem richtigen Weg!']:pct>=45?['Ausbaufähig 📚','Noch ein bisschen Übung!']:['Weiter üben! 🔬','Wiederholung ist der Schlüssel.'];
+  document.getElementById('res-title').textContent=t[0];
+  document.getElementById('res-sub').textContent=t[1];
+  saveHS({diff:S.diff,count:tot,score:S.score,correct:S.correct,pct,date:new Date().toLocaleDateString('de-DE')});
+  show('screen-result');
+}
+
+function saveHS(e){ let h=getHS(); h.unshift(e); h=h.slice(0,15); try{localStorage.setItem('mq3_hs',JSON.stringify(h));}catch(x){} }
+function getHS(){ try{return JSON.parse(localStorage.getItem('mq3_hs')||'[]');}catch(x){return[];} }
+function renderHS(){
+  const h=getHS(), el=document.getElementById('hs-list');
+  if(!h.length){ el.innerHTML='<div class="hs-empty">Noch keine Einträge. Starte dein erstes Quiz!</div>'; return; }
+  el.innerHTML='<div class="hs-header">Rang · Ergebnis · Datum</div>'+h.map((r,i)=>`
+    <div class="hs-row">
+      <div class="hs-rank ${i===0?'gold':''}">${i===0?'★':i+1}</div>
+      <div class="hs-info">
+        <div class="hs-main">${r.correct}/${r.count} richtig &nbsp;·&nbsp; ${r.diff.charAt(0).toUpperCase()+r.diff.slice(1)}</div>
+        <div class="hs-meta">${r.date}</div>
+      </div>
+      <div class="hs-pts"><div class="hs-pts-val">${r.score} Pkt</div><div class="hs-pts-pct">${r.pct}%</div></div>
+    </div>`).join('');
+}
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; }
+</script>
+</body>
+</html>
